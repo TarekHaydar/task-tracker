@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Tracker</title>
+<style>
+  :root {
+    color-scheme: light dark;
+
+    --bg: #f6f7fb;
+    --column-bg: #edeef3;
+    --column-bg-hover: #e4e6ef;
+    --card-bg: #ffffff;
+    --border: #e3e5ec;
+    --border-strong: #d2d5e0;
+    --text: #1a1d29;
+    --text-muted: #6b7086;
+    --accent: #5b5ce4;
+    --accent-hover: #4a4bd1;
+    --accent-soft: rgba(91, 92, 228, 0.12);
+    --priority-low: #12b76a;
+    --priority-medium: #f59e0b;
+    --priority-high: #f04438;
+    --danger-soft: #fdeceb;
+    --info-soft: #eaeafc;
+
+    --shadow-xs: 0 1px 2px rgba(20, 21, 40, 0.06);
+    --shadow-sm: 0 2px 10px rgba(20, 21, 40, 0.08);
+    --shadow-md: 0 10px 26px rgba(20, 21, 40, 0.12);
+    --shadow-lg: 0 22px 50px rgba(20, 21, 40, 0.22);
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14151f;
+      --column-bg: #1c1e2b;
+      --column-bg-hover: #242637;
+      --card-bg: #20222f;
+      --border: #2d2f40;
+      --border-strong: #3a3d52;
+      --text: #eef0f8;
+      --text-muted: #9498b3;
+      --accent: #7677ec;
+      --accent-hover: #8b8cf0;
+      --accent-soft: rgba(118, 119, 236, 0.18);
+      --danger-soft: rgba(240, 68, 56, 0.14);
+      --info-soft: rgba(91, 92, 228, 0.16);
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.55);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  .task-card:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
+  }
+
+  header {
+    padding: 28px 32px 20px;
+  }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 1.7rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  header p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .primary-button {
+    flex-shrink: 0;
+    padding: 10px 18px;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow-xs);
+    transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  }
+
+  .primary-button:hover {
+    background: var(--accent-hover);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .primary-button:active {
+    transform: translateY(1px);
+  }
+
+  .secondary-button {
+    padding: 10px 18px;
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .secondary-button:hover {
+    background: var(--column-bg-hover);
+    border-color: var(--text-muted);
+  }
+
+  main.board {
+    display: flex;
+    gap: 18px;
+    padding: 4px 32px 32px;
+    align-items: flex-start;
+  }
+
+  .column {
+    background: var(--column-bg);
+    border-radius: var(--radius-lg);
+    flex: 1;
+    min-width: 260px;
+    padding: 14px;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .column-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px 14px;
+  }
+
+  .column-header h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .task-count {
+    background: var(--card-bg);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 40px;
+  }
+
+  .task-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    box-shadow: var(--shadow-xs);
+    cursor: grab;
+    transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .task-card:hover {
+    box-shadow: var(--shadow-sm);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .task-card:active {
+    cursor: grabbing;
+  }
+
+  .task-card.dragging {
+    opacity: 0.45;
+    box-shadow: var(--shadow-md);
+  }
+
+  .column.drag-over {
+    background: var(--column-bg-hover);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .task-title {
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .task-description {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    color: #ffffff;
+    letter-spacing: 0.01em;
+  }
+
+  .badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .badge.priority-low {
+    background: var(--priority-low);
+  }
+
+  .badge.priority-medium {
+    background: var(--priority-medium);
+  }
+
+  .badge.priority-high {
+    background: var(--priority-high);
+  }
+
+  .assignee {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .assignee.unassigned {
+    font-style: italic;
+    opacity: 0.8;
+  }
+
+  .edit-button {
+    display: block;
+    width: 100%;
+    padding: 7px 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .edit-button:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .board-status {
+    margin: 0 32px 18px;
+    padding: 13px 18px;
+    border-radius: var(--radius-md);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .board-status[hidden] {
+    display: none;
+  }
+
+  .board-status.loading {
+    background: var(--info-soft);
+    color: var(--accent);
+  }
+
+  .board-status.error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--danger-soft);
+    color: var(--priority-high);
+  }
+
+  .retry-button {
+    flex-shrink: 0;
+    padding: 7px 16px;
+    background: var(--priority-high);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+
+  .retry-button:hover {
+    opacity: 0.88;
+  }
+
+  .empty-column-placeholder {
+    margin: 0;
+    padding: 20px 8px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 16, 28, 0.5);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 48px 16px;
+    z-index: 100;
+    animation: overlay-fade-in 0.15s ease;
+  }
+
+  .modal-overlay[hidden] {
+    display: none;
+  }
+
+  @keyframes overlay-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes modal-pop-in {
+    from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .modal {
+    background: var(--card-bg);
+    border-radius: var(--radius-lg);
+    width: 100%;
+    max-width: 480px;
+    padding: 22px 26px 26px;
+    box-shadow: var(--shadow-lg);
+    animation: modal-pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .modal-header h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .modal-close {
+    background: transparent;
+    border: none;
+    font-size: 1.4rem;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: var(--radius-sm);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .modal-close:hover {
+    background: var(--column-bg-hover);
+    color: var(--text);
+  }
+
+  .modal-error {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--priority-high);
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .modal-error[hidden] {
+    display: none;
+  }
+
+  .field-label {
+    display: block;
+    margin: 14px 0 5px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .field-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--card-bg);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .field-input:hover {
+    border-color: var(--text-muted);
+  }
+
+  .field-textarea {
+    resize: vertical;
+  }
+
+  .field-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .field-row .field-group {
+    flex: 1;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <div class="header-row">
+      <div>
+        <h1>Task Tracker</h1>
+        <p>A simple Kanban board for tracking tasks by status.</p>
+      </div>
+      <button type="button" id="new-task-button" class="primary-button">+ New Task</button>
+    </div>
+  </header>
+
+  <div id="board-status" class="board-status" hidden></div>
+
+  <main class="board">
+
+    <section class="column" data-status="ToDo">
+      <div class="column-header">
+        <h2>To Do</h2>
+        <span class="task-count">0</span>
+      </div>
+      <div class="card-list"></div>
+    </section>
+
+    <section class="column" data-status="InProgress">
+      <div class="column-header">
+        <h2>In Progress</h2>
+        <span class="task-count">0</span>
+      </div>
+      <div class="card-list"></div>
+    </section>
+
+    <section class="column" data-status="Done">
+      <div class="column-header">
+        <h2>Done</h2>
+        <span class="task-count">0</span>
+      </div>
+      <div class="card-list"></div>
+    </section>
+
+  </main>
+
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 id="modal-title">New Task</h2>
+        <button type="button" id="modal-close-button" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="task-form" novalidate>
+        <p id="modal-error" class="modal-error" hidden></p>
+
+        <label class="field-label" for="field-title">Title</label>
+        <input type="text" id="field-title" name="title" class="field-input" autocomplete="off">
+
+        <label class="field-label" for="field-description">Description</label>
+        <textarea id="field-description" name="description" class="field-input field-textarea" rows="3"></textarea>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label class="field-label" for="field-status">Status</label>
+            <select id="field-status" name="status" class="field-input">
+              <option value="ToDo">To Do</option>
+              <option value="InProgress">In Progress</option>
+              <option value="Done">Done</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="field-priority">Priority</label>
+            <select id="field-priority" name="priority" class="field-input">
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label" for="field-assignee">Assignee</label>
+        <input type="text" id="field-assignee" name="assignee" class="field-input" autocomplete="off">
+
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel-button" class="secondary-button">Cancel</button>
+          <button type="submit" id="modal-submit-button" class="primary-button">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = 'http://localhost:8000';
+    const STATUSES = ['ToDo', 'InProgress', 'Done'];
+    const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
+
+    let tasks = [];
+
+    const boardStatus = document.getElementById('board-status');
+
+    function showLoading() {
+      boardStatus.hidden = false;
+      boardStatus.className = 'board-status loading';
+      boardStatus.textContent = 'Loading tasks...';
+    }
+
+    function showError(message) {
+      boardStatus.hidden = false;
+      boardStatus.className = 'board-status error';
+      boardStatus.innerHTML = '';
+
+      const messageSpan = document.createElement('span');
+      messageSpan.textContent = message;
+
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.className = 'retry-button';
+      retryButton.textContent = 'Retry';
+      retryButton.addEventListener('click', fetchTasks);
+
+      boardStatus.append(messageSpan, retryButton);
+    }
+
+    function hideStatus() {
+      boardStatus.hidden = true;
+      boardStatus.className = 'board-status';
+      boardStatus.innerHTML = '';
+    }
+
+    function escapeHtml(value) {
+      const div = document.createElement('div');
+      div.textContent = value ?? '';
+      return div.innerHTML;
+    }
+
+    function taskCardHtml(task) {
+      const assigneeHtml = task.assignee
+        ? `<span class="assignee">Assignee: ${escapeHtml(task.assignee)}</span>`
+        : `<span class="assignee unassigned">Unassigned</span>`;
+
+      const descriptionHtml = task.description
+        ? `<p class="task-description">${escapeHtml(task.description)}</p>`
+        : '';
+
+      return `
+        <article class="task-card" data-task-id="${escapeHtml(task.id)}" draggable="true">
+          <h3 class="task-title">${escapeHtml(task.title)}</h3>
+          ${descriptionHtml}
+          <div class="task-meta">
+            <span class="badge priority-${task.priority.toLowerCase()}">${escapeHtml(task.priority)}</span>
+            ${assigneeHtml}
+          </div>
+          <button class="edit-button" type="button">Edit</button>
+        </article>
+      `;
+    }
+
+    function sortTasksForColumn(columnTasks) {
+      return [...columnTasks].sort((a, b) => {
+        const priorityDiff = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+        if (priorityDiff !== 0) return priorityDiff;
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      });
+    }
+
+    function renderBoard(tasks) {
+      STATUSES.forEach((status) => {
+        const column = document.querySelector(`.column[data-status="${status}"]`);
+        const cardList = column.querySelector('.card-list');
+        const countBadge = column.querySelector('.task-count');
+
+        const columnTasks = sortTasksForColumn(tasks.filter((task) => task.status === status));
+
+        cardList.innerHTML = columnTasks.length
+          ? columnTasks.map(taskCardHtml).join('')
+          : '<p class="empty-column-placeholder">No tasks</p>';
+        countBadge.textContent = columnTasks.length;
+      });
+    }
+
+    async function fetchTasks() {
+      showLoading();
+      try {
+        const response = await fetch(`${API_BASE_URL}/tasks`);
+        if (!response.ok) {
+          throw new Error(`Failed to load tasks: ${response.status}`);
+        }
+        tasks = await response.json();
+        hideStatus();
+        renderBoard(tasks);
+      } catch (error) {
+        console.error('Could not load tasks:', error);
+        showError('Could not load tasks. Please try again.');
+        renderBoard(tasks);
+      }
+    }
+
+    function revertTaskStatus(taskId, previousStatus) {
+      const task = tasks.find((t) => String(t.id) === String(taskId));
+      if (task) {
+        task.status = previousStatus;
+      }
+      renderBoard(tasks);
+    }
+
+    async function updateTaskStatus(taskId, targetStatus, previousStatus) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: targetStatus }),
+        });
+
+        if (response.ok) {
+          hideStatus();
+          return;
+        }
+
+        let message = `Failed to update task: ${response.status}`;
+        try {
+          const errorBody = await response.json();
+          message = errorBody?.detail || errorBody?.message || message;
+        } catch (_) {
+          // response had no JSON body; fall back to the default message
+        }
+
+        revertTaskStatus(taskId, previousStatus);
+        showError(message);
+      } catch (error) {
+        console.error('Could not update task status:', error);
+        revertTaskStatus(taskId, previousStatus);
+        showError('Could not update task. Please check your connection and try again.');
+      }
+    }
+
+    function handleCardDrop(event, targetStatus) {
+      event.preventDefault();
+      const taskId = event.dataTransfer.getData('text/plain');
+      if (!taskId) return;
+
+      const task = tasks.find((t) => String(t.id) === String(taskId));
+      if (!task) return;
+
+      const previousStatus = task.status;
+      if (previousStatus === targetStatus) return;
+
+      task.status = targetStatus;
+      renderBoard(tasks);
+
+      updateTaskStatus(taskId, targetStatus, previousStatus);
+    }
+
+    function setUpDragAndDrop() {
+      document.querySelectorAll('.column').forEach((column) => {
+        const targetStatus = column.dataset.status;
+
+        column.addEventListener('dragover', (event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          column.classList.add('drag-over');
+        });
+
+        column.addEventListener('dragleave', (event) => {
+          if (!column.contains(event.relatedTarget)) {
+            column.classList.remove('drag-over');
+          }
+        });
+
+        column.addEventListener('drop', (event) => {
+          column.classList.remove('drag-over');
+          handleCardDrop(event, targetStatus);
+        });
+      });
+
+      const board = document.querySelector('main.board');
+
+      board.addEventListener('dragstart', (event) => {
+        const card = event.target.closest('.task-card');
+        if (!card) return;
+        event.dataTransfer.setData('text/plain', card.dataset.taskId);
+        event.dataTransfer.effectAllowed = 'move';
+        card.classList.add('dragging');
+      });
+
+      board.addEventListener('dragend', (event) => {
+        const card = event.target.closest('.task-card');
+        if (card) card.classList.remove('dragging');
+      });
+    }
+
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const modalError = document.getElementById('modal-error');
+    const taskForm = document.getElementById('task-form');
+    const fieldTitle = document.getElementById('field-title');
+    const fieldDescription = document.getElementById('field-description');
+    const fieldStatus = document.getElementById('field-status');
+    const fieldPriority = document.getElementById('field-priority');
+    const fieldAssignee = document.getElementById('field-assignee');
+
+    let editingTaskId = null;
+
+    function showModalError(message) {
+      modalError.textContent = message;
+      modalError.hidden = false;
+    }
+
+    function hideModalError() {
+      modalError.textContent = '';
+      modalError.hidden = true;
+    }
+
+    function openModal(mode, task) {
+      editingTaskId = mode === 'edit' ? task.id : null;
+      modalTitle.textContent = mode === 'edit' ? 'Edit Task' : 'New Task';
+      hideModalError();
+
+      fieldTitle.value = mode === 'edit' ? task.title : '';
+      fieldDescription.value = mode === 'edit' ? (task.description || '') : '';
+      fieldStatus.value = mode === 'edit' ? task.status : 'ToDo';
+      fieldPriority.value = mode === 'edit' ? task.priority : 'Medium';
+      fieldAssignee.value = mode === 'edit' ? (task.assignee || '') : '';
+
+      modalOverlay.hidden = false;
+      fieldTitle.focus();
+    }
+
+    function closeModal() {
+      modalOverlay.hidden = true;
+      editingTaskId = null;
+      taskForm.reset();
+      hideModalError();
+    }
+
+    async function submitTask(event) {
+      event.preventDefault();
+
+      const title = fieldTitle.value.trim();
+      if (!title) {
+        showModalError('Title is required.');
+        fieldTitle.focus();
+        return;
+      }
+
+      const payload = {
+        title,
+        description: fieldDescription.value.trim(),
+        status: fieldStatus.value,
+        priority: fieldPriority.value,
+        assignee: fieldAssignee.value.trim(),
+      };
+
+      const isEdit = editingTaskId !== null;
+      const url = isEdit ? `${API_BASE_URL}/tasks/${editingTaskId}` : `${API_BASE_URL}/tasks`;
+      const method = isEdit ? 'PATCH' : 'POST';
+
+      try {
+        const response = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          let message = `Failed to save task: ${response.status}`;
+          try {
+            const errorBody = await response.json();
+            message = errorBody?.detail || errorBody?.message || message;
+          } catch (_) {
+            // response had no JSON body; fall back to the default message
+          }
+          showModalError(message);
+          return;
+        }
+
+        const savedTask = await response.json();
+
+        if (isEdit) {
+          const index = tasks.findIndex((t) => String(t.id) === String(savedTask.id));
+          if (index !== -1) {
+            tasks[index] = savedTask;
+          }
+        } else {
+          tasks.push(savedTask);
+        }
+
+        hideStatus();
+        renderBoard(tasks);
+        closeModal();
+      } catch (error) {
+        console.error('Could not save task:', error);
+        showModalError('Could not save task. Please check your connection and try again.');
+      }
+    }
+
+    function setUpModal() {
+      document.getElementById('new-task-button').addEventListener('click', () => {
+        openModal('create');
+      });
+
+      document.querySelector('main.board').addEventListener('click', (event) => {
+        const editButton = event.target.closest('.edit-button');
+        if (!editButton) return;
+        const card = editButton.closest('.task-card');
+        if (!card) return;
+        const task = tasks.find((t) => String(t.id) === String(card.dataset.taskId));
+        if (task) openModal('edit', task);
+      });
+
+      document.getElementById('modal-cancel-button').addEventListener('click', closeModal);
+      document.getElementById('modal-close-button').addEventListener('click', closeModal);
+
+      modalOverlay.addEventListener('click', (event) => {
+        if (event.target === modalOverlay) closeModal();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modalOverlay.hidden) closeModal();
+      });
+
+      taskForm.addEventListener('submit', submitTask);
+    }
+
+    setUpDragAndDrop();
+    setUpModal();
+    fetchTasks();
+  </script>
+
+</body>
+</html>
