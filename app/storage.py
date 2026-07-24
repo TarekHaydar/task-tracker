@@ -28,6 +28,8 @@ def get_all_tasks(
     status: Optional[TaskStatus] = None,
     priority: Optional[TaskPriority] = None,
     overdue: Optional[bool] = None,
+    assignee: Optional[str] = None,
+    q: Optional[str] = None,
 ) -> list[TaskResponse]:
     tasks = list(_tasks.values())
     if status is not None:
@@ -36,6 +38,14 @@ def get_all_tasks(
         tasks = [t for t in tasks if t.priority == priority]
     if overdue is not None:
         tasks = [t for t in tasks if t.is_overdue == overdue]
+    if assignee is not None:
+        tasks = [t for t in tasks if t.assignee and assignee.lower() in t.assignee.lower()]
+    if q is not None:
+        needle = q.lower()
+        tasks = [
+            t for t in tasks
+            if needle in t.title.lower() or needle in (t.description or "").lower()
+        ]
     return tasks
 
 

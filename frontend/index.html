@@ -121,6 +121,23 @@
     cursor: pointer;
   }
 
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 32px 18px;
+  }
+
+  .filter-bar .field-input {
+    width: auto;
+    flex: 1 1 160px;
+  }
+
+  .filter-bar #filter-search {
+    flex: 2 1 220px;
+  }
+
   .task-due-date {
     font-size: 0.8rem;
     color: var(--text-muted);
@@ -518,13 +535,31 @@
         <h1>Task Tracker</h1>
         <p>A simple Kanban board for tracking tasks by status.</p>
       </div>
-      <label class="overdue-filter">
-        <input type="checkbox" id="overdue-filter-toggle">
-        Show overdue only
-      </label>
       <button type="button" id="new-task-button" class="primary-button">+ New Task</button>
     </div>
   </header>
+
+  <form id="filter-bar" class="filter-bar">
+    <input type="text" id="filter-search" class="field-input" placeholder="Search title or description...">
+    <select id="filter-status" class="field-input">
+      <option value="">All statuses</option>
+      <option value="ToDo">To Do</option>
+      <option value="InProgress">In Progress</option>
+      <option value="Done">Done</option>
+    </select>
+    <select id="filter-priority" class="field-input">
+      <option value="">All priorities</option>
+      <option value="Low">Low</option>
+      <option value="Medium">Medium</option>
+      <option value="High">High</option>
+    </select>
+    <input type="text" id="filter-assignee" class="field-input" placeholder="Assignee...">
+    <label class="overdue-filter">
+      <input type="checkbox" id="filter-overdue">
+      Overdue only
+    </label>
+    <button type="submit" class="secondary-button">Apply</button>
+  </form>
 
   <div id="board-status" class="board-status" hidden></div>
 
@@ -614,7 +649,12 @@
     let tasks = [];
 
     const boardStatus = document.getElementById('board-status');
-    const overdueFilterToggle = document.getElementById('overdue-filter-toggle');
+    const filterBar = document.getElementById('filter-bar');
+    const filterSearch = document.getElementById('filter-search');
+    const filterStatus = document.getElementById('filter-status');
+    const filterPriority = document.getElementById('filter-priority');
+    const filterAssignee = document.getElementById('filter-assignee');
+    const filterOverdue = document.getElementById('filter-overdue');
 
     function showLoading() {
       boardStatus.hidden = false;
@@ -718,7 +758,13 @@
     async function fetchTasks() {
       showLoading();
       try {
-        const query = overdueFilterToggle.checked ? '?overdue=true' : '';
+        const params = new URLSearchParams();
+        if (filterSearch.value.trim()) params.set('q', filterSearch.value.trim());
+        if (filterStatus.value) params.set('status', filterStatus.value);
+        if (filterPriority.value) params.set('priority', filterPriority.value);
+        if (filterAssignee.value.trim()) params.set('assignee', filterAssignee.value.trim());
+        if (filterOverdue.checked) params.set('overdue', 'true');
+        const query = params.toString() ? `?${params.toString()}` : '';
         const response = await fetch(`${API_BASE_URL}/tasks${query}`);
         if (!response.ok) {
           throw new Error(`Failed to load tasks: ${response.status}`);
@@ -964,7 +1010,10 @@
 
     setUpDragAndDrop();
     setUpModal();
-    overdueFilterToggle.addEventListener('change', fetchTasks);
+    filterBar.addEventListener('submit', (event) => {
+      event.preventDefault();
+      fetchTasks();
+    });
     fetchTasks();
   </script>
 

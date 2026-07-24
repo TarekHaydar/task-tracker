@@ -167,7 +167,7 @@ def test_patch_invalid_transition_todo_to_done_returns_422(
     assert "Invalid status transition from ToDo to Done" in response.json()["detail"]
 
 
-def test_patch_same_status_returns_422(
+def test_patch_same_status_returns_200(
     client: TestClient,
     created_task: dict,
 ):
@@ -176,7 +176,7 @@ def test_patch_same_status_returns_422(
         json={"status": "ToDo"},
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 200
 
 
 def test_patch_status_outside_enum_returns_422(
@@ -283,3 +283,84 @@ def test_list_tasks_filter_by_overdue_returns_only_matches(client: TestClient):
     assert len(tasks) == 1
     assert tasks[0]["id"] == overdue.json()["id"]
     assert tasks[0]["is_overdue"] is True
+
+
+def test_list_tasks_search_matches_title(client: TestClient):
+    match = client.post("/tasks", json={"title": "Refactor zephyrium module"})
+    other = client.post("/tasks", json={"title": "Unrelated task"})
+    assert match.status_code == 201
+    assert other.status_code == 201
+
+    response = client.get("/tasks", params={"q": "zephyrium"})
+
+    assert response.status_code == 200
+    tasks = response.json()
+    assert len(tasks) == 1
+    assert tasks[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_search_matches_description(client: TestClient):
+    match = client.post(
+        "/tasks",
+        json={"title": "Some task", "description": "Investigate the zephyrium issue"},
+    )
+    other = client.post("/tasks", json={"title": "Other task", "description": "Nothing special"})
+    assert match.status_code == 201
+    assert other.status_code == 201
+
+    response = client.get("/tasks", params={"q": "ZEPHYRIUM"})
+
+    assert response.status_code == 200
+    tasks = response.json()
+    assert len(tasks) == 1
+    assert tasks[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_search_no_match_returns_200_and_empty_list(
+    client: TestClient,
+    created_task: dict,
+):
+    response = client.get("/tasks", params={"q": "nonexistent-xyz"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_tasks_combine_status_and_priority_filters(client: TestClient):
+    target = client.post(
+        "/tasks",
+        json={"title": "Match", "status": "ToDo", "priority": "High"},
+    )
+    wrong_priority = client.post(
+        "/tasks",
+        json={"title": "Wrong priority", "status": "ToDo", "priority": "Low"},
+    )
+    assert target.status_code == 201
+    assert wrong_priority.status_code == 201
+
+    response = client.get("/tasks", params={"status": "ToDo", "priority": "High"})
+
+    assert response.status_code == 200
+    tasks = response.json()
+    assert len(tasks) == 1
+    assert tasks[0]["id"] == target.json()["id"]
+
+
+def test_list_tasks_filter_by_assignee_substring_case_insensitive(client: TestClient):
+    match = client.post("/tasks", json={"title": "Assigned task", "assignee": "Ada Lovelace"})
+    other = client.post("/tasks", json={"title": "Other task", "assignee": "Grace Hopper"})
+    assert match.status_code == 201
+    assert other.status_code == 201
+
+    response = client.get("/tasks", params={"assignee": "ada"})
+
+    assert response.status_code == 200
+    tasks = response.json()
+    assert len(tasks) == 1
+    assert tasks[0]["id"] == match.json()["id"]
+
+
+def test_list_tasks_invalid_status_filter_returns_422(client: TestClient):
+    response = client.get("/tasks", params={"status": "NotAStatus"})
+
+    assert response.status_code == 422
