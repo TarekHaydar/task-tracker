@@ -207,3 +207,79 @@ def test_delete_missing_returns_404(client: TestClient):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Task with id missing-id not found"}
+
+
+def test_create_task_valid_due_date_returns_201(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "Future task", "due_date": "2099-01-01"},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["due_date"] == "2099-01-01"
+    assert body["is_overdue"] is False
+
+
+def test_create_task_invalid_due_date_format_returns_422(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "Bad date", "due_date": "13/45/2026"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_overdue_task_returns_is_overdue_true(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "Late task", "due_date": "2000-01-01"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["is_overdue"] is True
+
+
+def test_done_task_with_past_due_date_is_not_overdue(client: TestClient):
+    response = client.post(
+        "/tasks",
+        json={"title": "Finished late task", "due_date": "2000-01-01", "status": "Done"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["is_overdue"] is False
+
+
+def test_update_task_due_date_returns_updated_value(client: TestClient, created_task: dict):
+    response = client.patch(
+        f"/tasks/{created_task['id']}",
+        json={"due_date": "2099-06-15"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["due_date"] == "2099-06-15"
+    assert body["is_overdue"] is False
+
+
+def test_list_tasks_filter_by_overdue_returns_only_matches(client: TestClient):
+    overdue = client.post(
+        "/tasks",
+        json={"title": "Overdue task", "due_date": "2000-01-01"},
+    )
+    not_overdue = client.post(
+        "/tasks",
+        json={"title": "Future task", "due_date": "2099-01-01"},
+    )
+    no_due_date = client.post("/tasks", json={"title": "No due date"})
+    assert overdue.status_code == 201
+    assert not_overdue.status_code == 201
+    assert no_due_date.status_code == 201
+
+    response = client.get("/tasks", params={"overdue": "true"})
+
+    assert response.status_code == 200
+    tasks = response.json()
+    assert len(tasks) == 1
+    assert tasks[0]["id"] == overdue.json()["id"]
+    assert tasks[0]["is_overdue"] is True

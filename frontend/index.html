@@ -111,6 +111,21 @@
     font-size: 0.95rem;
   }
 
+  .overdue-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .task-due-date {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
   .primary-button {
     flex-shrink: 0;
     padding: 10px 18px;
@@ -280,6 +295,10 @@
   }
 
   .badge.priority-high {
+    background: var(--priority-high);
+  }
+
+  .badge.overdue {
     background: var(--priority-high);
   }
 
@@ -499,6 +518,10 @@
         <h1>Task Tracker</h1>
         <p>A simple Kanban board for tracking tasks by status.</p>
       </div>
+      <label class="overdue-filter">
+        <input type="checkbox" id="overdue-filter-toggle">
+        Show overdue only
+      </label>
       <button type="button" id="new-task-button" class="primary-button">+ New Task</button>
     </div>
   </header>
@@ -572,6 +595,9 @@
         <label class="field-label" for="field-assignee">Assignee</label>
         <input type="text" id="field-assignee" name="assignee" class="field-input" autocomplete="off">
 
+        <label class="field-label" for="field-due-date">Due date</label>
+        <input type="date" id="field-due-date" name="due_date" class="field-input">
+
         <div class="modal-actions">
           <button type="button" id="modal-cancel-button" class="secondary-button">Cancel</button>
           <button type="submit" id="modal-submit-button" class="primary-button">Save</button>
@@ -588,6 +614,7 @@
     let tasks = [];
 
     const boardStatus = document.getElementById('board-status');
+    const overdueFilterToggle = document.getElementById('overdue-filter-toggle');
 
     function showLoading() {
       boardStatus.hidden = false;
@@ -624,6 +651,15 @@
       return div.innerHTML;
     }
 
+    function formatDueDate(dueDate) {
+      const [year, month, day] = dueDate.split('-').map(Number);
+      return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+
     function taskCardHtml(task) {
       const assigneeHtml = task.assignee
         ? `<span class="assignee">Assignee: ${escapeHtml(task.assignee)}</span>`
@@ -633,12 +669,22 @@
         ? `<p class="task-description">${escapeHtml(task.description)}</p>`
         : '';
 
+      const overdueBadgeHtml = task.is_overdue
+        ? `<span class="badge overdue">Overdue</span>`
+        : '';
+
+      const dueDateHtml = task.due_date
+        ? `<span class="task-due-date">Due: ${escapeHtml(formatDueDate(task.due_date))}</span>`
+        : '';
+
       return `
         <article class="task-card" data-task-id="${escapeHtml(task.id)}" draggable="true">
           <h3 class="task-title">${escapeHtml(task.title)}</h3>
           ${descriptionHtml}
           <div class="task-meta">
             <span class="badge priority-${task.priority.toLowerCase()}">${escapeHtml(task.priority)}</span>
+            ${overdueBadgeHtml}
+            ${dueDateHtml}
             ${assigneeHtml}
           </div>
           <button class="edit-button" type="button">Edit</button>
@@ -672,7 +718,8 @@
     async function fetchTasks() {
       showLoading();
       try {
-        const response = await fetch(`${API_BASE_URL}/tasks`);
+        const query = overdueFilterToggle.checked ? '?overdue=true' : '';
+        const response = await fetch(`${API_BASE_URL}/tasks${query}`);
         if (!response.ok) {
           throw new Error(`Failed to load tasks: ${response.status}`);
         }
@@ -788,6 +835,7 @@
     const fieldStatus = document.getElementById('field-status');
     const fieldPriority = document.getElementById('field-priority');
     const fieldAssignee = document.getElementById('field-assignee');
+    const fieldDueDate = document.getElementById('field-due-date');
 
     let editingTaskId = null;
 
@@ -811,6 +859,7 @@
       fieldStatus.value = mode === 'edit' ? task.status : 'ToDo';
       fieldPriority.value = mode === 'edit' ? task.priority : 'Medium';
       fieldAssignee.value = mode === 'edit' ? (task.assignee || '') : '';
+      fieldDueDate.value = mode === 'edit' ? (task.due_date || '') : '';
 
       modalOverlay.hidden = false;
       fieldTitle.focus();
@@ -839,6 +888,7 @@
         status: fieldStatus.value,
         priority: fieldPriority.value,
         assignee: fieldAssignee.value.trim(),
+        due_date: fieldDueDate.value || null,
       };
 
       const isEdit = editingTaskId !== null;
@@ -914,6 +964,7 @@
 
     setUpDragAndDrop();
     setUpModal();
+    overdueFilterToggle.addEventListener('change', fetchTasks);
     fetchTasks();
   </script>
 
