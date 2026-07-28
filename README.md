@@ -1,120 +1,200 @@
 # Task Tracker API
 
-A minimal learning-project REST API built with **FastAPI**, as defined in
-ADR-001: *Use FastAPI with JSON File Storage*. This is a Module 1
-skeleton: it provides the project structure, a running FastAPI
-application, and a `/health` endpoint. CRUD endpoints, JSON file
-persistence, business rules, and the frontend will be added in later
-modules.
+A learning-project REST API built with **FastAPI**, developed per ADR-001:
+*Use FastAPI with JSON File Storage*. This is the Module 4 build: task CRUD
+endpoints, status-transition business rules, filtering/search, and a
+vanilla JS/HTML/CSS Kanban frontend are all implemented.
 
-## Project scope (current skeleton)
+**Despite the ADR title, task storage is currently an in-memory Python
+dict (`app/storage.py`), not JSON file persistence.** All tasks are lost
+whenever the server restarts.
 
-This skeleton intentionally includes:
+This is a learning project. It is **not** production-ready: there is no
+authentication, no database beyond the in-memory dict, and no deployment
+pipeline — see [section 9](#9-project-conventions-and-current-limitations).
 
-- A FastAPI application instance (`app/main.py`)
-- A `GET /health` endpoint
-- Configuration via environment variables (`.env`)
-- A dependency list ready for future testing (`pytest`, `httpx`)
+## 1. Project overview
 
-This skeleton intentionally excludes (for now):
+The API manages tasks with a `title`, `description`, `status` (`ToDo` /
+`InProgress` / `Done`), `priority` (`Low` / `Medium` / `High`), optional
+`assignee`, and optional `due_date`. It exposes:
 
-- CRUD endpoints for tasks
-- Authentication or user accounts
-- Database or JSON file persistence
-- Docker or cloud deployment
-- The frontend (HTML/CSS/JS)
-- Notifications or real-time updates
+- `GET /health` — liveness check
+- `POST /tasks` — create a task
+- `GET /tasks` — list tasks, with optional `status`, `priority`, `overdue`,
+  `assignee`, `q` (text search) filters, combined as AND
+- `GET /tasks/{task_id}` — fetch one task
+- `PATCH /tasks/{task_id}` — partially update a task; status changes are
+  validated against a fixed set of allowed transitions
+- `DELETE /tasks/{task_id}` — delete a task
 
-## Folder structure
+A Kanban-style frontend (`frontend/index.html`) consumes this API directly
+in the browser; see the CORS note in [section 9](#9-project-conventions-and-current-limitations).
 
-```
-task-tracker/
-├── app/
-│   ├── __init__.py
-│   └── main.py
-├── .env.example
-├── .gitignore
-├── README.md
-└── requirements.txt
-```
+## 2. Prerequisites
 
-## Prerequisites
-
-- Python 3.10 or later
+- Python 3.10 or later. `[VERIFY]` The course may target Python 3.11
+  specifically — `.github/workflows/ci.yml` pins `3.11` for CI, but
+  `requirements.txt` pins no Python version, and the local
+  `venv/pyvenv.cfg` in this repo records `3.13.5`. Confirm the exact
+  version your course expects before relying on "3.10 or later."
 - `pip`
+- Docker (optional, only needed for [section 6](#6-run-with-docker))
 
-## Setup
+## 3. Local setup
 
-1. **Clone or copy this project** into a local folder, e.g. `task-tracker/`.
+Run from the repository root:
 
-2. **Create and activate a virtual environment:**
+```bash
+python -m venv venv
+source venv/bin/activate      # macOS / Linux
+venv\Scripts\activate         # Windows
 
-   ```bash
-   python -m venv venv
-   source venv/bin/activate      # macOS / Linux
-   venv\Scripts\activate         # Windows
-   ```
+pip install -r requirements.txt
 
-3. **Install dependencies:**
+cp .env.example .env      # macOS / Linux
+copy .env.example .env    # Windows
+```
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+> The versions in `requirements.txt` are minimum-compatible pins. After
+> installing, run `pip freeze > requirements.txt` to lock the exact
+> resolved versions in your environment.
 
-   > The versions in `requirements.txt` are minimum-compatible pins.
-   > After installing, run `pip freeze > requirements.txt` to lock the
-   > exact resolved versions in your environment.
+> `[VERIFY]` `python-dotenv` is listed in `requirements.txt`, but no
+> module under `app/` currently imports `dotenv`/`load_dotenv` — the
+> `.env` file is not actually read by the running app today. Creating it
+> is harmless and keeps setup ready if that wiring is added later.
 
-4. **Create your local environment file:**
-
-   ```bash
-   cp .env.example .env      # macOS / Linux
-   copy .env.example .env    # Windows
-   ```
-
-## Running the application
-
-Start the development server with Uvicorn:
+## 4. Run the app locally
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-The API will be available at `http://127.0.0.1:8000`.
+The API is available at `http://127.0.0.1:8000`. Interactive docs:
 
-## Testing the health endpoint
+- Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- ReDoc: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
 
-With the server running, test it with `curl`:
+Quick check:
 
 ```bash
 curl http://127.0.0.1:8000/health
 ```
 
-Expected response:
-
 ```json
-{
-  "status": "ok",
-  "timestamp": "2026-07-21T12:34:56.789012+00:00"
-}
+{"status": "ok", "timestamp": "2026-07-28T12:34:56.789012+00:00"}
 ```
 
-## Interactive API documentation (Swagger)
+To use the frontend, serve `frontend/index.html` from `http://localhost:5500`
+or `http://127.0.0.1:5500` (e.g. VS Code Live Server) — those are the only
+origins allowed by CORS (see [section 9](#9-project-conventions-and-current-limitations)).
 
-FastAPI automatically generates interactive API docs. With the server
-running, open in your browser:
+## 5. Run tests
 
-- Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- ReDoc: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+```bash
+pytest -v
+```
 
-## Next steps
+This runs `tests/test_tasks.py` via FastAPI's `TestClient`; storage is
+reset before and after every test (`tests/conftest.py`).
 
-Future modules will add, on top of this skeleton:
+`tests/verify_a.py` is a standalone manual verification script for
+`app/models.py` validation, not a pytest file — run it directly:
 
-- Pydantic models for tasks and status transitions
-- A repository layer for JSON file persistence
-- A service layer enforcing business rules (e.g. one-directional status
-  transitions: `ToDo` → `InProgress` → `Done`)
-- CRUD REST endpoints
-- Automated tests with `pytest` and `httpx`
-- A separate frontend (HTML/CSS/JS)
+```bash
+python tests/verify_a.py
+```
+
+## 6. Run with Docker
+
+The `Dockerfile` is a multi-stage build producing a slim runtime image
+that runs as a non-root user, without `--reload`. This is for local
+container testing only — it is **not** a deployment or production setup.
+
+```bash
+docker build -t task-tracker:local .
+docker run --rm -p 8000:8000 task-tracker:local
+```
+
+Then check `http://localhost:8000/health`.
+
+`[VERIFY]` The image does not load `.env` automatically (consistent with
+`python-dotenv` currently being unused by `app/`). If that changes, pass
+`--env-file .env` to `docker run`.
+
+## 7. CI workflow summary
+
+`.github/workflows/ci.yml` runs on every `push` and `pull_request` (no
+branch filter). The single `test` job, on `ubuntu-latest`:
+
+1. Checks out the repository.
+2. Sets up Python 3.11.
+3. Installs dependencies from `requirements.txt`.
+4. Runs `pytest -v`.
+
+CI only runs the test suite — it does not build or publish the Docker
+image, and it does not deploy anything.
+
+## 8. Project structure
+
+```
+task-tracker/
+├── app/
+│   ├── __init__.py
+│   ├── main.py            # FastAPI app instance, CORS config, all routes
+│   ├── models.py          # Pydantic schemas/enums (TaskStatus, TaskPriority, TaskCreate, TaskUpdate, TaskResponse)
+│   ├── business_rules.py  # Status transition validation (VALID_TRANSITIONS)
+│   └── storage.py         # In-memory task storage + GET /tasks filtering logic
+├── frontend/
+│   └── index.html         # Kanban board UI (drag-and-drop, create/edit modal)
+├── tests/
+│   ├── conftest.py        # client/created_task fixtures, autouse storage reset
+│   ├── test_tasks.py      # pytest suite
+│   └── verify_a.py        # standalone manual verification script (run with `python`, not pytest)
+├── docs/
+│   ├── mini-adr.md        # decision record — see section 10
+│   ├── prompt-log.md
+│   ├── reflection.md
+│   ├── user-stories.md
+│   └── verification.md
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── Dockerfile
+├── .dockerignore
+├── pytest.ini
+├── requirements.txt
+├── .env.example
+└── README.md
+```
+
+## 9. Project conventions and current limitations
+
+- **Storage is in-memory, not persistent.** `app/storage.py` holds tasks
+  in a plain `dict`; all data is lost on restart, despite ADR-001's title
+  referencing JSON file storage.
+- **No authentication or user accounts.**
+- **No database.**
+- **No deployment pipeline.** The `Dockerfile`/`.dockerignore` support
+  local container runs only (see [section 6](#6-run-with-docker)); CI
+  ([section 7](#7-ci-workflow-summary)) only runs tests.
+- **Status transitions are restricted.** Allowed `(from, to)` pairs
+  (`app/business_rules.py`, `VALID_TRANSITIONS`): `ToDo → InProgress`,
+  `InProgress → Done`, `Done → InProgress`, and same-status no-ops
+  (`ToDo → ToDo`, `InProgress → InProgress`, `Done → Done`). Any other
+  transition (e.g. `ToDo → Done`) returns `422`.
+- **CORS is locked to the frontend dev server origins**:
+  `http://localhost:5500` and `http://127.0.0.1:5500`, methods
+  `GET`/`POST`/`PATCH`/`DELETE`, header `Content-Type` only. The
+  frontend's `API_BASE_URL` is hardcoded to `http://localhost:8000` —
+  frontend and backend origins/ports must match this to work in a browser.
+- `[VERIFY]` `python-dotenv` is in `requirements.txt` but unused by any
+  `app/` import today.
+- `[VERIFY]` Target Python version — see [section 2](#2-prerequisites).
+
+## 10. Related decision record
+
+See [docs/mini-adr.md](docs/mini-adr.md) for the mini-ADR covering the
+`is_overdue` computation (backend vs. frontend) and the decision to test
+it via `pytest` rather than a frontend JS test framework.
