@@ -33,11 +33,16 @@ app.add_middleware(
 
 @app.get("/health", tags=["health"])
 def get_health() -> dict:
-    """
-    Health check endpoint.
+    """Report basic service liveness.
 
-    Returns a simple JSON payload confirming the service is running,
-    along with the current UTC timestamp in ISO 8601 format.
+    Returns:
+        dict: JSON payload with:
+            - status (str): Always "ok".
+            - timestamp (str): Current UTC time in ISO 8601 format.
+
+    Example:
+        GET /health -> 200
+        {"status": "ok", "timestamp": "2026-07-28T12:00:00+00:00"}
     """
     return {
         "status": "ok",
@@ -52,6 +57,30 @@ def get_health() -> dict:
     tags=["tasks"],
 )
 def create_task(payload: TaskCreate) -> TaskResponse:
+    """Create a new task.
+
+    Delegates default-filling, ID/timestamp assignment, and storage to
+    `storage.add_task`; this handler adds no logic of its own.
+
+    Args:
+        payload (TaskCreate): Task fields from the request body.
+            `title` is required; other fields fall back to their
+            `TaskCreate` defaults if omitted.
+
+    Returns:
+        TaskResponse: The newly created task, including generated
+            `id`, `created_at`, `updated_at`, and computed `is_overdue`.
+
+    Raises:
+        None directly. FastAPI returns HTTP 422 automatically if
+        `payload` fails `TaskCreate` validation (e.g. blank/overlong
+        title, unknown field, invalid enum value) before this
+        function runs.
+
+    Example:
+        POST /tasks
+        {"title": "Write docs"} -> 201 TaskResponse
+    """
     return storage.add_task(payload)
 
 
@@ -63,6 +92,34 @@ def list_tasks(
     assignee: str | None = None,
     q: str | None = None,
 ) -> list[TaskResponse]:
+    """List tasks, optionally filtered by query parameters.
+
+    All supplied filters are combined with AND semantics (a task must
+    match every non-`None` filter to be included). Filtering logic
+    lives in `storage.get_all_tasks`.
+
+    Args:
+        status (TaskStatus | None): Exact-match filter on task status.
+        priority (TaskPriority | None): Exact-match filter on task
+            priority.
+        overdue (bool | None): Filter on each task's computed
+            `is_overdue` value, evaluated at request time.
+        assignee (str | None): Case-insensitive substring match
+            against `assignee`. Tasks with no assignee never match.
+        q (str | None): Case-insensitive substring search across
+            `title` and `description`.
+
+    Returns:
+        list[TaskResponse]: Matching tasks, in storage order (not
+            otherwise sorted).
+
+    Raises:
+        None directly. FastAPI returns HTTP 422 automatically if
+        `status` or `priority` is supplied but not a valid enum value.
+
+    Example:
+        GET /tasks?status=ToDo&priority=High
+    """
     return storage.get_all_tasks(
         status=status, priority=priority, overdue=overdue, assignee=assignee, q=q
     )
@@ -70,6 +127,20 @@ def list_tasks(
 
 @app.get("/tasks/{task_id}", response_model=TaskResponse, tags=["tasks"])
 def get_task(task_id: str) -> TaskResponse:
+    """Retrieve a single task by id.
+
+    Args:
+        task_id (str): The task's `id`.
+
+    Returns:
+        TaskResponse: The matching task.
+
+    Raises:
+        HTTPException: 404 if no task with `task_id` exists.
+
+    Example:
+        GET /tasks/{task_id} -> 200 TaskResponse
+    """
     task = storage.get_task_by_id(task_id)
     if task is None:
         raise HTTPException(
@@ -81,6 +152,37 @@ def get_task(task_id: str) -> TaskResponse:
 
 @app.patch("/tasks/{task_id}", response_model=TaskResponse, tags=["tasks"])
 def update_task(task_id: str, payload: TaskUpdate) -> TaskResponse:
+    """Partially update an existing task.
+
+    Only fields explicitly present in the request body are changed;
+    fields omitted entirely are left as-is. If `status` is included,
+    the transition from the task's current status to the requested
+    status is validated via `validate_status_transition` before the
+    update is applied.
+
+    [VERIFY]: Sending an optional field explicitly as `null` (e.g.
+    `"assignee": null`) clears that field, distinct from omitting it
+    (which leaves it unchanged) — this follows from
+    `storage.update_task`'s use of Pydantic's `exclude_unset`. Confirm
+    this is the intended product behavior before relying on it.
+
+    Args:
+        task_id (str): The task's `id`.
+        payload (TaskUpdate): Fields to update; all fields optional.
+
+    Returns:
+        TaskResponse: The task after applying the update.
+
+    Raises:
+        HTTPException: 404 if no task with `task_id` exists.
+        HTTPException: 422 if `status` is supplied and the transition
+            from the task's existing status is not in
+            `business_rules.VALID_TRANSITIONS`.
+
+    Example:
+        PATCH /tasks/{task_id}
+        {"status": "InProgress"}
+    """
     if payload.status is not None:
         existing = storage.get_task_by_id(task_id)
         if existing is None:
@@ -105,6 +207,20 @@ def update_task(task_id: str, payload: TaskUpdate) -> TaskResponse:
     tags=["tasks"],
 )
 def delete_task(task_id: str) -> None:
+    """Delete a task by id.
+
+    Args:
+        task_id (str): The task's `id`.
+
+    Returns:
+        None: No response body; the route returns HTTP 204 on success.
+
+    Raises:
+        HTTPException: 404 if no task with `task_id` exists.
+
+    Example:
+        DELETE /tasks/{task_id} -> 204
+    """
     deleted = storage.delete_task(task_id)
     if not deleted:
         raise HTTPException(

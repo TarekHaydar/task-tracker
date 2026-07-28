@@ -16,6 +16,23 @@ VALID_TRANSITIONS: frozenset[tuple[TaskStatus, TaskStatus]] = frozenset(
 
 
 def validate_status_transition(current: TaskStatus, new: TaskStatus) -> None:
+    """Validate that a task status transition is allowed.
+
+    Same-status transitions (e.g. ToDo -> ToDo) are valid no-ops, per
+    `VALID_TRANSITIONS`.
+
+    Args:
+        current (TaskStatus): The task's existing status.
+        new (TaskStatus): The requested new status.
+
+    Returns:
+        None: Returns nothing if the transition is allowed.
+
+    Raises:
+        HTTPException: 422 if `(current, new)` is not a member of
+            `VALID_TRANSITIONS`. The error detail lists all allowed
+            `from->to` pairs.
+    """
     if (current, new) not in VALID_TRANSITIONS:
         allowed = sorted(
             {f"{f.value}->{t.value}" for f, t in VALID_TRANSITIONS}
