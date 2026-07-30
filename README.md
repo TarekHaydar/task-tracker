@@ -13,6 +13,58 @@ This is a learning project. It is **not** production-ready: there is no
 authentication, no database beyond the in-memory dict, and no deployment
 pipeline — see [section 9](#9-project-conventions-and-current-limitations).
 
+## Final Project
+
+Branch reviewed: `final-project`
+
+### What this submission demonstrates
+
+- Existing Task Tracker app still runs inside the intended course scope.
+- CI runs the pytest suite on push and/or pull request.
+- Docker image builds and runs with `/health` returning 200.
+- AI review, security, and ownership evidence is in `docs/`.
+
+### How to run locally
+
+```bash
+python -m venv venv
+source venv/bin/activate      # macOS / Linux
+venv\Scripts\activate         # Windows
+
+pip install -r requirements.txt
+
+cp .env.example .env      # macOS / Linux
+copy .env.example .env    # Windows
+
+uvicorn app.main:app --reload --port 8000
+```
+
+### How to run tests
+
+```bash
+pytest -v
+```
+
+### How to run with Docker
+
+```bash
+docker build -t task-tracker:local .
+docker run --rm -p 8000:8000 task-tracker:local
+curl http://localhost:8000/health
+```
+
+### Evidence files
+
+- [docs/release-evidence.md](docs/release-evidence.md)
+- [docs/final-ai-review.md](docs/final-ai-review.md)
+- [docs/ai-playbook.md](docs/ai-playbook.md)
+
+### AI assistance summary
+
+AI helped draft or review: CI setup, Docker, docs, security review, and debugging a broken test.
+I verified the work by: running the pytest suite, reviewing diffs line by line, building and running the Docker image, hitting `/health` locally, and a manual read of the Dockerfile and CORS config.
+One AI suggestion I rejected or corrected: AI initially rejected a same-status transition (e.g. `ToDo → ToDo`) as invalid; I corrected it after deciding a user should be able to re-save a task without changing its status, and updated `business_rules.py`/tests so same-status transitions are treated as valid no-ops.
+
 ## 1. Project overview
 
 The API manages tasks with a `title`, `description`, `status` (`ToDo` /
