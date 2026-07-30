@@ -1,34 +1,28 @@
-### AGENTS.md
+# Final AI Review and Ownership Evidence  
 
-AGENTs.md file indluces stack, run/test commands, project rules, and docsfirst/read-first guardrails.   
+## AGENTS.md guardrails 
+- Repo-specific stack and commands included: yes
+- Docs-first/read-first guardrail included: yes
+- Unexpected app/frontend edits rule included: yes
 
-### AI code reivew mini-log
+## AI code review mini-log
 
-Reviewed commit db09558 ("fix the broken test"), the commit was to fix the broken test that I broke  intentionally.  `tests/test_tasks.py:179`.
+| AI comment | Grade: Useful / Noise / Wrong | Reason | Verification or decision |
+|---|---|---|---|
+| Diff review on commit db09558 flagged that `tests/test_tasks.py:179` still expected `400` instead of `200` after my fix — the test was still broken. | Useful | Caught a regression I introduced myself and missed on my own re-read of the diff. | Changed the status code back to `200`; ran `pytest -v` and all tests passed. |
+| Rejected a status transition from a status to the same value (e.g. `ToDo -> ToDo`) as invalid. | Wrong | Same-status updates are an intentional no-op in this project's business rules — a user may be updating another field (e.g. `assignee`) without changing status. | Rejected the AI's suggestion; re-prompted explicitly that same-status transitions must be valid; `VALID_TRANSITIONS` and `test_patch_same_status_returns_200` confirm `200`. |
 
-1. I was fixing the test, but I put 400 instead of 200.
-2. I did not notice that the test is still broken.
-3. I used AI to compare the diff, it notified me that the test is still broken and the status should be 200.
-4. I changed it back to 200 and all tests passed.
+## AI security mini-review
 
-
-### AI Security mini-review
-
-No login is needed to use this app, so anyone who can reach the API can create, read, change, or delete tasks. That's fine for a learning project running on my own machine, but it would be a real problem if this ever got deployed or shared. 
-Evidence: app/main.py:53, app/main.py:87, app/main.py:128, and readme.md:177, which says outright that there is no authentication.  
-Grade: Valid  
-
-There's no limit on how long text fields or search terms can be, and every task list request scans all tasks in memory looking for matches. That's an okay shortcut for a small course project, but it could slow things down or use too much memory if someone sent large or bad input on purpose.  
-Evidence: app/models.py:20-28, 54-62, app/main.py:87-94, and app/storage.py:64-78.  
-Grade: Valid  
-
-The update model permits setting title or description to null, but the response model says those fields must always be strings, and updates skip the normal validation step. So it's possible to end up with a task stored in a shape that shouldn't be allowed. I'm not fully sure it would actually break a request, but the code does allow it. 
-Evidence: app/models.py:54-62, 82-89, 92-103 and app/storage.py:115-122. The tests only cover normal updates, not null updates (tests/test_tasks.py).  
-Grade: Valid
+| Finding | File evidence | Grade: Valid / False Positive / Noise | Reason | Next action |
+|---|---|---|---|---|
+| No authentication on any endpoint — anyone who can reach the API can create, read, update, or delete tasks. | `app/main.py:53,87,128`, `README.md:177` | Valid | Accurate and directly evidenced; matches the project's own README disclosure of no auth. | Accepted as a known limitation for a local learning project; adding auth needs explicit approval per `AGENTS.md`; documented in README section 9. No code change. |
+| No length limits on text fields or search terms, and `GET /tasks` scans all tasks in memory on every request. | `app/models.py:20-28,54-62`, `app/main.py:87-94`, `app/storage.py:64-78` | Valid | Technically correct, though low real-world impact at this project's scale (in-memory dict, single local user). | Accepted as low-priority; no action taken — acceptable tradeoff for the course scope. |
+| `TaskUpdate` allows `title`/`description` to be set to `null` even though `TaskResponse` requires them as non-optional strings, and `storage.update_task`'s `model_copy` skips revalidation. AI hedged: "not fully sure it would actually break a request." | `app/models.py:54-62,82-89,92-103`, `app/storage.py:115-122` | Valid | Confirmed real via manual reproduction (see "Manual check" below) — worse than the AI's own hedge suggested, not just theoretical. | Fix needed: reject explicit `null` for `title`, or revalidate after `model_copy`. Not yet fixed in code. |
 
 ### Manual check
 
-I reproduced the null-update finding with a live PATCH/GET against a TestClient, confirming title really gets persisted as null. The test did not tackle this scenario.
+I reproduced the null-update finding with a live PATCH/GET against a TestClient, confirming title really gets persisted as null. The test did not tackle this scenario. It matters because it shows me that the existing tests does not covert all scenarios.
 
 
 ### Rejected or corrected aI output.
@@ -36,6 +30,11 @@ I reproduced the null-update finding with a live PATCH/GET against a TestClient,
 AI did not want to accept the status transmission from a status to the same value.
 
 I did not accept it and I gave a new prompt that says explicitly that changing from status to the same value is acceptable. because maybe the end-user is changing another field rather than the status.
+
+## Three AI usage rules 
+1. Never paste: real names, contact info, secrets, API.
+2. Always verify: AI answers.
+3. Record AI contributions by: version control like git.
 
 ### Ownership statement
 

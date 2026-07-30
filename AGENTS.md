@@ -105,7 +105,7 @@ Sources: `app/models.py`, `app/storage.py`, `frontend/index.html`.
 - Default to read-only investigation, analysis, and draft outputs.
 - Keep one discrete task per Codex thread. Create a separate thread when the
   requested work is materially independent.
-- Do not change files under `app/` unless the user explicitly approves that
+- Do not change files under `app/` and `frontend` unless the user explicitly approves that
   application change.
 - Before editing, identify the exact target file and state the intended change.
 - If a command, behavior, or requirement is not visible in the repository,
