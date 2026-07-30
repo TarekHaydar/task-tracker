@@ -176,7 +176,7 @@ def test_patch_same_status_returns_200(
         json={"status": "ToDo"},
     )
 
-    assert response.status_code == 402
+    assert response.status_code == 400
 
 
 def test_patch_status_outside_enum_returns_422(
