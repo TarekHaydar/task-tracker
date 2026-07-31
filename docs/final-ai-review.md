@@ -38,6 +38,8 @@ I did not accept it and I gave a new prompt that says explicitly that changing f
 
 ### Ownership statement
 
-I have worked hard to finish this project.  
-I used many AI tool to complete it, I have read every prompt and asnwer given by AI.  
-The solution has tests with a good coverage percent.  
+I feel comfortable to submit this project as my own work because I started working from scratch.  
+I did the following in order, brainstorming, backend, frontend, docker and githbub workflow.  
+I was reviewing every output from the AI agent. I did not accept all changes blindly, I was re-prompting wrong result like the allowed transmission 'VALID_TRANSITIONS' listed in `business_rules.py:6` file.  
+I have broken most of tests listed in the 'test_tasks.py' file, to make sure they go red, then go green again after fixing the broken code.  
+I feel comfortable to submit this project because I can explain every file inside it, like business rules, technical decisions, containerized, github workflow, etc ...
